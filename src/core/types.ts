@@ -195,6 +195,14 @@ export interface Car {
   estilo_moto?: string | null
   freio_abs?: string | null
   partida_eletrica?: string | null
+  /** So moto (0060): marchas, tipo de motor, refrigeracao, alimentacao, partida e freios. */
+  marchas?: number | null
+  motor_tipo?: string | null
+  refrigeracao?: string | null
+  alimentacao?: string | null
+  tipo_partida?: string | null
+  freio_dianteiro?: string | null
+  freio_traseiro?: string | null
   brand: string | null
   model: string
   version: string | null
@@ -229,6 +237,12 @@ export interface Car {
   keyless_entry: string | null
   parking_sensor: string | null
   rear_camera: string | null
+  /** So carro (0060): zonas do ar, multimidia, comandos no volante, trava eletrica e rodas de liga leve. */
+  ar_zonas?: string | null
+  central_multimidia?: string | null
+  comandos_volante?: string | null
+  trava_eletrica?: string | null
+  rodas_liga_leve?: string | null
   ipva_paid: boolean | null
   licensed: boolean | null
   single_owner: boolean | null
@@ -386,6 +400,14 @@ export const TRANSMISSIONS = ['Manual', 'Automático', 'Automatizado', 'CVT'] as
 export const ESTILOS_MOTO = ['Street', 'Naked', 'Esportiva', 'Trail', 'Big Trail', 'Scooter', 'Motoneta', 'Custom', 'Touring', 'Off Road'] as const
 export const TRANSMISSOES_MOTO = ['Manual', 'Automático', 'Semiautomático'] as const
 export const COMBUSTIVEIS_MOTO = ['Gasolina', 'Flex', 'Elétrico'] as const
+export const MOTORES_MOTO = ['Monocilíndrico', 'Bicilíndrico em linha', 'Bicilíndrico em V', 'Bicilíndrico boxer', 'Tricilíndrico', 'Quatro cilindros', 'Elétrico'] as const
+export const REFRIGERACOES_MOTO = ['Ar', 'Ar e óleo', 'Líquida'] as const
+export const ALIMENTACOES_MOTO = ['Injeção eletrônica', 'Carburador'] as const
+export const PARTIDAS_MOTO = ['Elétrica', 'Elétrica e pedal', 'Pedal'] as const
+export const FREIOS_DIANTEIROS = ['Disco', 'Disco duplo', 'Tambor'] as const
+export const FREIOS_TRASEIROS = ['Disco', 'Tambor'] as const
+/** Marchas aceitas no banco (constraint cars_marchas_check). */
+export const MARCHAS_MAX = 8
 /** Cilindrada aceita no banco (constraint cars_cilindrada_cc_check). */
 export const CILINDRADA_MIN = 30
 export const CILINDRADA_MAX = 3000
@@ -396,5 +418,11 @@ export const SUNROOFS = ['Não possui', 'Teto solar', 'Panorâmico'] as const
 export const CARPLAY_OPTIONS = ['Sem fio', 'Com fio', 'Não possui'] as const
 export const PARKING_SENSORS = ['Traseiro', 'Dianteiro e traseiro', 'Não possui'] as const
 export const YES_NO = ['Sim', 'Não'] as const
+/** Carro: as mesmas listas que a ficha da IA usa (server/routes/ficha.js, OPCOES). */
+export const ARES = ['Manual', 'Digital', 'Não possui'] as const
+export const ZONAS_AR = ['Uma zona', 'Dual zone', 'Três zonas', 'Quatro zonas'] as const
+export const DIRECOES = ['Mecânica', 'Hidráulica', 'Eletro-hidráulica', 'Elétrica'] as const
+export const VIDROS = ['4 portas', 'Dianteiros', 'Não possui'] as const
+export const MULTIMIDIAS = ['Sim', 'Sim, com GPS', 'Não possui'] as const
 export const NIVEIS_CONSUMO = ['Econômico', 'Médio', 'Alto'] as const
 export const PARTNER_BANKS = ['BV', 'Santander', 'Itaú', 'Bradesco', 'Pan'] as const

@@ -150,6 +150,8 @@ const CAMPOS_CARRO = [
   'parking_sensor', 'rear_camera', 'laudo_resultado', 'laudo_empresa', 'laudo_data', 'laudo_obs',
   'laudo_pdf_url', 'consumo_cidade', 'consumo_estrada', 'nivel_consumo',
   'tipo_veiculo', 'cilindrada_cc', 'estilo_moto', 'freio_abs', 'partida_eletrica',
+  'ar_zonas', 'central_multimidia', 'comandos_volante', 'trava_eletrica', 'rodas_liga_leve',
+  'marchas', 'motor_tipo', 'refrigeracao', 'alimentacao', 'tipo_partida', 'freio_dianteiro', 'freio_traseiro',
 ]
 
 let copiaEmCache = null

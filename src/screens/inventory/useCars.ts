@@ -12,6 +12,13 @@ export interface CarDraft {
   estilo_moto: string | null
   freio_abs: string | null
   partida_eletrica: string | null
+  marchas: number | null
+  motor_tipo: string | null
+  refrigeracao: string | null
+  alimentacao: string | null
+  tipo_partida: string | null
+  freio_dianteiro: string | null
+  freio_traseiro: string | null
   brand: string | null
   model: string
   version: string | null
@@ -44,6 +51,11 @@ export interface CarDraft {
   keyless_entry: string | null
   parking_sensor: string | null
   rear_camera: string | null
+  ar_zonas: string | null
+  central_multimidia: string | null
+  comandos_volante: string | null
+  trava_eletrica: string | null
+  rodas_liga_leve: string | null
   ipva_paid: boolean
   licensed: boolean
   single_owner: boolean

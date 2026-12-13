@@ -34,7 +34,9 @@ export const OPCOES = {
   body_type: ['Hatch', 'Sedã', 'SUV', 'Picape', 'Utilitário', 'Coupé', 'Conversível', 'Minivan'],
   traction: ['Dianteira', 'Traseira', '4x4', 'AWD'],
   aspiration: ['Aspirado', 'Turbo'],
-  air_conditioning: ['Manual', 'Digital', 'Dual zone', 'Não possui'],
+  // O ar diz o tipo; as zonas (Dual zone...) ficam em ar_zonas (migracao 0060).
+  air_conditioning: ['Manual', 'Digital', 'Não possui'],
+  ar_zonas: ['Uma zona', 'Dual zone', 'Três zonas', 'Quatro zonas'],
   steering: ['Mecânica', 'Hidráulica', 'Eletro-hidráulica', 'Elétrica'],
   electric_windows: ['4 portas', 'Dianteiros', 'Não possui'],
   sunroof: ['Não possui', 'Teto solar', 'Panorâmico'],
@@ -43,6 +45,10 @@ export const OPCOES = {
   keyless_entry: ['Sim', 'Não'],
   parking_sensor: ['Traseiro', 'Dianteiro e traseiro', 'Não possui'],
   rear_camera: ['Sim', 'Não'],
+  central_multimidia: ['Sim', 'Sim, com GPS', 'Não possui'],
+  comandos_volante: ['Sim', 'Não'],
+  trava_eletrica: ['Sim', 'Não'],
+  rodas_liga_leve: ['Sim', 'Não'],
   nivel_consumo: ['Econômico', 'Médio', 'Alto'],
 }
 
@@ -52,7 +58,14 @@ export const OPCOES_MOTO = {
   fuel: ['Gasolina', 'Flex', 'Elétrico'],
   estilo_moto: ['Street', 'Naked', 'Esportiva', 'Trail', 'Big Trail', 'Scooter', 'Motoneta', 'Custom', 'Touring', 'Off Road'],
   freio_abs: ['Sim', 'Não'],
+  // partida_eletrica (Sim/Não) nao e mais pedida a IA: o painel grava a partir do tipo_partida.
   partida_eletrica: ['Sim', 'Não'],
+  tipo_partida: ['Elétrica', 'Elétrica e pedal', 'Pedal'],
+  motor_tipo: ['Monocilíndrico', 'Bicilíndrico em linha', 'Bicilíndrico em V', 'Bicilíndrico boxer', 'Tricilíndrico', 'Quatro cilindros', 'Elétrico'],
+  refrigeracao: ['Ar', 'Ar e óleo', 'Líquida'],
+  alimentacao: ['Injeção eletrônica', 'Carburador'],
+  freio_dianteiro: ['Disco', 'Disco duplo', 'Tambor'],
+  freio_traseiro: ['Disco', 'Tambor'],
   nivel_consumo: ['Econômico', 'Médio', 'Alto'],
 }
 
@@ -77,7 +90,11 @@ export const CAMPOS = {
   },
   aspiration: lista('aspiration', 'Aspirado ou Turbo'),
   traction: lista('traction', 'Tracao'),
-  air_conditioning: lista('air_conditioning', 'Ar-condicionado'),
+  air_conditioning: lista('air_conditioning', 'Ar-condicionado: Manual (botoes/giro, analogico), Digital (painel digital, climatizador automatico) ou Não possui'),
+  ar_zonas: lista(
+    'ar_zonas',
+    'Zonas do ar-condicionado: Uma zona (mesma temperatura para todos), Dual zone (motorista e passageiro regulam separado), Três zonas ou Quatro zonas (com controle atras). Sem ar-condicionado, null.',
+  ),
   steering: lista('steering', 'Direcao'),
   electric_windows: lista('electric_windows', 'Vidros eletricos'),
   sunroof: lista('sunroof', 'Teto solar'),
@@ -87,6 +104,10 @@ export const CAMPOS = {
   keyless_entry: lista('keyless_entry', 'Chave presencial (entrada e partida sem tirar a chave do bolso)'),
   parking_sensor: lista('parking_sensor', 'Sensor de estacionamento'),
   rear_camera: lista('rear_camera', 'Camera de re'),
+  central_multimidia: lista('central_multimidia', 'Central multimidia com tela de serie: Sim, Sim, com GPS (navegador embutido) ou Não possui (radio simples ou sem som)'),
+  comandos_volante: lista('comandos_volante', 'Comandos de som/telefone no volante (volante multifuncional)'),
+  trava_eletrica: lista('trava_eletrica', 'Trava eletrica das portas'),
+  rodas_liga_leve: lista('rodas_liga_leve', 'Rodas de liga leve de serie (calota em roda de aco e Não)'),
   consumo_cidade: {
     type: ['number', 'null'],
     description:
@@ -118,7 +139,13 @@ export const CAMPOS_MOTO = {
   ),
   fuel: listaMoto('fuel', 'Combustivel'),
   freio_abs: listaMoto('freio_abs', 'Freio ABS de serie nesta versao (em uma ou nas duas rodas). CBS/freio combinado nao e ABS.'),
-  partida_eletrica: listaMoto('partida_eletrica', 'Partida eletrica de serie nesta versao (mesmo que tambem tenha pedal)'),
+  tipo_partida: listaMoto('tipo_partida', 'Partida desta versao: Elétrica (so botao), Elétrica e pedal (botao e pedal) ou Pedal (so pedal)'),
+  marchas: { type: ['integer', 'null'], description: 'Numero de marchas, ex: 5. Moto automatica (CVT, scooter) nao tem marchas: null.' },
+  motor_tipo: listaMoto('motor_tipo', 'Arranjo do motor. Bicilindrico paralelo = Bicilíndrico em linha; V-twin = Bicilíndrico em V.'),
+  refrigeracao: listaMoto('refrigeracao', 'Refrigeracao do motor: Ar, Ar e óleo ou Líquida (radiador)'),
+  alimentacao: listaMoto('alimentacao', 'Alimentacao: Injeção eletrônica ou Carburador. Moto eletrica, null.'),
+  freio_dianteiro: listaMoto('freio_dianteiro', 'Freio dianteiro: Disco, Disco duplo (dois discos na roda da frente) ou Tambor'),
+  freio_traseiro: listaMoto('freio_traseiro', 'Freio traseiro: Disco ou Tambor'),
   consumo_cidade: {
     type: ['number', 'null'],
     description: 'Consumo na cidade em km/l, numero, ex: 40.5. Dado do fabricante ou de testes da imprensa brasileira. Em moto flex, com gasolina. Em eletrica, null.',
@@ -144,7 +171,9 @@ const ESSENCIAIS_MOTO = [
   'transmission',
   'fuel',
   'freio_abs',
-  'partida_eletrica',
+  'tipo_partida',
+  'freio_dianteiro',
+  'freio_traseiro',
   'consumo_cidade',
   'consumo_estrada',
 ]
@@ -171,7 +200,13 @@ const SINONIMOS = {
   traction: { fwd: 'Dianteira', rwd: 'Traseira', awd: 'AWD', integral: 'AWD', quattro: 'AWD', '4motion': 'AWD', xdrive: 'AWD', '4wd': '4x4' },
   sunroof: { solar: 'Teto solar', panoramico: 'Panorâmico', nao: 'Não possui' },
   electric_windows: { 'quatro portas': '4 portas', todos: '4 portas', 'dianteiros e traseiros': '4 portas' },
-  air_conditioning: { 'digital dual zone': 'Dual zone', bizona: 'Dual zone', automatico: 'Digital' },
+  air_conditioning: { 'dual zone': 'Digital', 'digital dual zone': 'Digital', bizona: 'Digital', automatico: 'Digital', analogico: 'Manual', nao: 'Não possui' },
+  ar_zonas: {
+    bizona: 'Dual zone', 'duas zonas': 'Dual zone', '2 zonas': 'Dual zone', 'dual-zone': 'Dual zone',
+    'tres zonas': 'Três zonas', '3 zonas': 'Três zonas', 'tri-zone': 'Três zonas', 'quatro zonas': 'Quatro zonas',
+    '4 zonas': 'Quatro zonas', 'zona unica': 'Uma zona', '1 zona': 'Uma zona', 'single zone': 'Uma zona',
+  },
+  central_multimidia: { gps: 'Sim, com GPS', navegador: 'Sim, com GPS', nao: 'Não possui', 'radio simples': 'Não possui' },
   carplay_android_auto: { wireless: 'Sem fio', sim: 'Com fio', nao: 'Não possui' },
   parking_sensor: { nao: 'Não possui' },
   nivel_consumo: { economico: 'Econômico', baixo: 'Econômico', medio: 'Médio', moderado: 'Médio', alto: 'Alto', gastao: 'Alto', elevado: 'Alto' },
@@ -191,6 +226,16 @@ const SINONIMOS_MOTO = {
   },
   freio_abs: { sim: 'Sim', nao: 'Não' },
   partida_eletrica: { sim: 'Sim', nao: 'Não' },
+  tipo_partida: { 'pedal e eletrica': 'Elétrica e pedal', 'eletrica e a pedal': 'Elétrica e pedal', kick: 'Pedal', botao: 'Elétrica' },
+  motor_tipo: {
+    'bicilindrico paralelo': 'Bicilíndrico em linha', paralelo: 'Bicilíndrico em linha', 'v-twin': 'Bicilíndrico em V',
+    'v2': 'Bicilíndrico em V', boxer: 'Bicilíndrico boxer', 'tres cilindros': 'Tricilíndrico', '3 cilindros': 'Tricilíndrico',
+    'quatro cilindros em linha': 'Quatro cilindros', '4 cilindros': 'Quatro cilindros', tetracilindrico: 'Quatro cilindros',
+    eletrico: 'Elétrico', 'um cilindro': 'Monocilíndrico', '1 cilindro': 'Monocilíndrico',
+  },
+  refrigeracao: { liquido: 'Líquida', agua: 'Líquida', radiador: 'Líquida', 'ar/oleo': 'Ar e óleo', 'ar-oleo': 'Ar e óleo', oleo: 'Ar e óleo' },
+  alimentacao: { injecao: 'Injeção eletrônica', 'injecao eletronica de combustivel': 'Injeção eletrônica', carburada: 'Carburador' },
+  freio_dianteiro: { 'duplo disco': 'Disco duplo', 'disco duplo': 'Disco duplo', 'dois discos': 'Disco duplo' },
   nivel_consumo: SINONIMOS.nivel_consumo,
 }
 
@@ -261,6 +306,11 @@ export function limpaFicha(ficha, tipo = 'carro') {
       if (n >= 30 && n <= 3000) limpa.cilindrada_cc = n
       continue
     }
+    if (campo === 'marchas') {
+      const n = Math.round(numeroDe(valor))
+      if (n >= 1 && n <= 8) limpa.marchas = n
+      continue
+    }
     if (moto && (campo === 'consumo_cidade' || campo === 'consumo_estrada')) {
       const n = numeroDe(valor)
       if (n >= 8 && n <= 90) limpa[campo] = `${virgula(Math.round(n * 10) / 10)} km/l`
@@ -327,7 +377,8 @@ const INSTRUCOES = [
   '',
   'Como decidir cada campo:',
   '- Decida pela VERSAO informada. Os opcionais (teto solar, CarPlay, couro, chave presencial,',
-  '  sensor e camera de re) mudam de versao para versao: responda o que vem de serie nela.',
+  '  sensor e camera de re, ar digital e zonas, multimidia, comandos no volante, rodas de liga leve)',
+  '  mudam de versao para versao: responda o que vem de serie nela.',
   '- Sem versao, use a versao mais vendida daquele ano no Brasil.',
   '- Preencha TODOS os campos. A pessoa da loja confere antes de salvar, entao o dado oficial',
   '  ou o valor tipico ajuda; campo vazio so da trabalho para ela.',
@@ -348,7 +399,7 @@ const INSTRUCOES_MOTO = [
   'Receba marca, modelo, versao e ano do modelo e devolva as especificacoes dessa moto no mercado brasileiro.',
   '',
   'Como decidir cada campo:',
-  '- Decida pela VERSAO informada: freio ABS, partida eletrica e cambio mudam de versao para versao.',
+  '- Decida pela VERSAO informada: freio ABS, freios a disco ou tambor, partida e cambio mudam de versao para versao.',
   '- Sem versao, use a versao mais vendida daquele ano no Brasil.',
   '- Preencha TODOS os campos. A pessoa da loja confere antes de salvar, entao o dado oficial',
   '  ou o valor tipico ajuda; campo vazio so da trabalho para ela.',

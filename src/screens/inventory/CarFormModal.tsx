@@ -3,22 +3,34 @@ import { Modal } from '../../ui/Modal'
 import { Button } from '../../ui/Button'
 import { CheckPill, Field, Input, Select, Textarea, Toggle } from '../../ui/Field'
 import {
+  ALIMENTACOES_MOTO,
+  ARES,
   BODY_TYPES,
   CAR_STATUS_LABEL,
   CARPLAY_OPTIONS,
   CILINDRADA_MAX,
   CILINDRADA_MIN,
   COMBUSTIVEIS_MOTO,
+  DIRECOES,
   ESTILOS_MOTO,
   LAUDO_RESULTADO_LABEL,
+  FREIOS_DIANTEIROS,
+  FREIOS_TRASEIROS,
   FUELS,
+  MARCHAS_MAX,
+  MOTORES_MOTO,
+  MULTIMIDIAS,
   NIVEIS_CONSUMO,
   PARKING_SENSORS,
+  PARTIDAS_MOTO,
+  REFRIGERACOES_MOTO,
   SUNROOFS,
   TRACTIONS,
   TRANSMISSIONS,
   TRANSMISSOES_MOTO,
+  VIDROS,
   YES_NO,
+  ZONAS_AR,
   type Car,
   type CarStatus,
   type LaudoResultado,
@@ -58,6 +70,9 @@ const TEXT_FIELDS = [
   'rear_camera', 'consumo_cidade', 'consumo_estrada', 'nivel_consumo', 'description', 'laudo_resultado', 'laudo_empresa', 'laudo_data', 'laudo_obs',
   'placa', 'situacao_financeira',
   'tipo_veiculo', 'cilindrada_cc', 'estilo_moto', 'freio_abs', 'partida_eletrica',
+  // 0060: opcionais do carro e ficha completa da moto.
+  'ar_zonas', 'central_multimidia', 'comandos_volante', 'trava_eletrica', 'rodas_liga_leve',
+  'marchas', 'motor_tipo', 'refrigeracao', 'alimentacao', 'tipo_partida', 'freio_dianteiro', 'freio_traseiro',
 ] as const
 
 const BOOL_FIELDS = [
@@ -97,6 +112,19 @@ const cilindradaOk = (valor: string) => {
   const n = Number(valor)
   return Number.isInteger(n) && n >= CILINDRADA_MIN && n <= CILINDRADA_MAX
 }
+
+const marchasOk = (valor: string) => {
+  if (!valor.trim()) return true
+  const n = Number(valor)
+  return Number.isInteger(n) && n >= 1 && n <= MARCHAS_MAX
+}
+
+/**
+ * partida_eletrica (Sim/Não) continua existindo para quem ja le ela. Com o tipo de
+ * partida escolhido, ela sai dele; sem tipo (cadastro antigo), fica como estava.
+ */
+const partidaEletricaDe = (tipo: string, antiga: string) =>
+  tipo ? (tipo.startsWith('Elétrica') ? 'Sim' : 'Não') : text(antiga)
 
 const SITUACOES_FINANCEIRAS = { quitado: 'Quitado', financiado: 'Financiado' } as const
 
@@ -365,6 +393,10 @@ export function CarFormModal({ open, car, onClose, onSave, onDelete }: Props) {
       setError('A placa precisa ter 7 caracteres, no formato ABC1234 ou ABC1D23.')
       return
     }
+    if (moto && !marchasOk(form.marchas ?? '')) {
+      setError(`O número de marchas precisa ser um número inteiro de 1 a ${MARCHAS_MAX}.`)
+      return
+    }
     if (moto && !cilindradaOk(form.cilindrada_cc ?? '')) {
       setError(`A cilindrada precisa ser um número inteiro entre ${CILINDRADA_MIN} e ${CILINDRADA_MAX} cc.`)
       return
@@ -389,7 +421,14 @@ export function CarFormModal({ open, car, onClose, onSave, onDelete }: Props) {
       cilindrada_cc: soMoto(num(form.cilindrada_cc ?? '')),
       estilo_moto: soMoto(text(form.estilo_moto ?? '')),
       freio_abs: soMoto(text(form.freio_abs ?? '')),
-      partida_eletrica: soMoto(text(form.partida_eletrica ?? '')),
+      partida_eletrica: soMoto(partidaEletricaDe(form.tipo_partida ?? '', form.partida_eletrica ?? '')),
+      marchas: soMoto(num(form.marchas ?? '')),
+      motor_tipo: soMoto(text(form.motor_tipo ?? '')),
+      refrigeracao: soMoto(text(form.refrigeracao ?? '')),
+      alimentacao: soMoto(text(form.alimentacao ?? '')),
+      tipo_partida: soMoto(text(form.tipo_partida ?? '')),
+      freio_dianteiro: soMoto(text(form.freio_dianteiro ?? '')),
+      freio_traseiro: soMoto(text(form.freio_traseiro ?? '')),
       brand: text(form.brand),
       model: form.model.trim(),
       version: text(form.version),
@@ -419,6 +458,12 @@ export function CarFormModal({ open, car, onClose, onSave, onDelete }: Props) {
       keyless_entry: soCarro(text(form.keyless_entry)),
       parking_sensor: soCarro(text(form.parking_sensor)),
       rear_camera: soCarro(text(form.rear_camera)),
+      // Sem ar-condicionado nao existe zona.
+      ar_zonas: soCarro(form.air_conditioning === 'Não possui' ? null : text(form.ar_zonas ?? '')),
+      central_multimidia: soCarro(text(form.central_multimidia ?? '')),
+      comandos_volante: soCarro(text(form.comandos_volante ?? '')),
+      trava_eletrica: soCarro(text(form.trava_eletrica ?? '')),
+      rodas_liga_leve: soCarro(text(form.rodas_liga_leve ?? '')),
       consumo_cidade: text(form.consumo_cidade),
       consumo_estrada: text(form.consumo_estrada),
       nivel_consumo: text(form.nivel_consumo),
@@ -590,12 +635,26 @@ export function CarFormModal({ open, car, onClose, onSave, onDelete }: Props) {
               />
               <Select label="Estilo" options={opcoesCom(ESTILOS_MOTO, form.estilo_moto)} placeholder="Selecione" value={form.estilo_moto} onChange={(e) => set('estilo_moto', e.target.value)} />
               <Input label="Motor" value={form.engine} onChange={(e) => set('engine', e.target.value)} placeholder="160 cc, monocilíndrico" />
+              <Select label="Tipo de motor" options={opcoesCom(MOTORES_MOTO, form.motor_tipo)} placeholder="Selecione" value={form.motor_tipo} onChange={(e) => set('motor_tipo', e.target.value)} />
               <Input label="Potência" value={form.horsepower} onChange={(e) => set('horsepower', e.target.value)} placeholder="14,9 cv" />
               <Input label="Torque" value={form.torque} onChange={(e) => set('torque', e.target.value)} placeholder="1,4 kgfm" />
               <Select label="Câmbio" options={opcoesCom(TRANSMISSOES_MOTO, form.transmission)} placeholder="Selecione" value={form.transmission} onChange={(e) => set('transmission', e.target.value)} />
+              <Input
+                label="Número de marchas"
+                inputMode="numeric"
+                value={form.marchas}
+                onChange={(e) => set('marchas', e.target.value.replace(/\D/g, '').slice(0, 1))}
+                placeholder="5"
+                hint="Vazio na automática (CVT)"
+                error={marchasOk(form.marchas ?? '') ? undefined : `De 1 a ${MARCHAS_MAX}`}
+              />
               <Select label="Combustível" options={opcoesCom(COMBUSTIVEIS_MOTO, form.fuel)} placeholder="Selecione" value={form.fuel} onChange={(e) => set('fuel', e.target.value)} />
+              <Select label="Alimentação" options={opcoesCom(ALIMENTACOES_MOTO, form.alimentacao)} placeholder="Selecione" value={form.alimentacao} onChange={(e) => set('alimentacao', e.target.value)} />
+              <Select label="Refrigeração" options={opcoesCom(REFRIGERACOES_MOTO, form.refrigeracao)} placeholder="Selecione" value={form.refrigeracao} onChange={(e) => set('refrigeracao', e.target.value)} />
+              <Select label="Partida" options={opcoesCom(PARTIDAS_MOTO, form.tipo_partida)} placeholder="Selecione" value={form.tipo_partida} onChange={(e) => set('tipo_partida', e.target.value)} />
+              <Select label="Freio dianteiro" options={opcoesCom(FREIOS_DIANTEIROS, form.freio_dianteiro)} placeholder="Selecione" value={form.freio_dianteiro} onChange={(e) => set('freio_dianteiro', e.target.value)} />
+              <Select label="Freio traseiro" options={opcoesCom(FREIOS_TRASEIROS, form.freio_traseiro)} placeholder="Selecione" value={form.freio_traseiro} onChange={(e) => set('freio_traseiro', e.target.value)} />
               <Select label="Freio ABS" options={opcoesCom(YES_NO, form.freio_abs)} placeholder="Selecione" value={form.freio_abs} onChange={(e) => set('freio_abs', e.target.value)} />
-              <Select label="Partida elétrica" options={opcoesCom(YES_NO, form.partida_eletrica)} placeholder="Selecione" value={form.partida_eletrica} onChange={(e) => set('partida_eletrica', e.target.value)} />
               <Input label="Consumo na cidade" value={form.consumo_cidade} onChange={(e) => set('consumo_cidade', e.target.value)} placeholder="40 km/l" hint="No flex, com gasolina" />
               <Input label="Consumo na estrada" value={form.consumo_estrada} onChange={(e) => set('consumo_estrada', e.target.value)} placeholder="45 km/l" hint="No flex, com gasolina" />
               <Select label="Nível de consumo" options={NIVEIS_CONSUMO} placeholder="Selecione" value={form.nivel_consumo} onChange={(e) => set('nivel_consumo', e.target.value)} />
@@ -620,15 +679,28 @@ export function CarFormModal({ open, car, onClose, onSave, onDelete }: Props) {
 
               <h3 className="mb-3 mt-6 text-sm font-bold text-ink-900">Conforto e tecnologia</h3>
               <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                <Select label="Teto solar" options={SUNROOFS} placeholder="Selecione" value={form.sunroof} onChange={(e) => set('sunroof', e.target.value)} />
+                <Select label="Ar-condicionado" options={opcoesCom(ARES, form.air_conditioning)} placeholder="Selecione" value={form.air_conditioning} onChange={(e) => set('air_conditioning', e.target.value)} hint="Manual (botões) ou digital" />
+                <Select
+                  label="Zonas do ar"
+                  options={opcoesCom(ZONAS_AR, form.ar_zonas)}
+                  placeholder={form.air_conditioning === 'Não possui' ? 'Sem ar-condicionado' : 'Selecione'}
+                  value={form.air_conditioning === 'Não possui' ? '' : form.ar_zonas}
+                  onChange={(e) => set('ar_zonas', e.target.value)}
+                  disabled={form.air_conditioning === 'Não possui'}
+                  hint="Dual zone: motorista e passageiro regulam separado"
+                />
+                <Select label="Direção" options={opcoesCom(DIRECOES, form.steering)} placeholder="Selecione" value={form.steering} onChange={(e) => set('steering', e.target.value)} />
+                <Select label="Vidros elétricos" options={opcoesCom(VIDROS, form.electric_windows)} placeholder="Selecione" value={form.electric_windows} onChange={(e) => set('electric_windows', e.target.value)} />
+                <Select label="Trava elétrica" options={opcoesCom(YES_NO, form.trava_eletrica)} placeholder="Selecione" value={form.trava_eletrica} onChange={(e) => set('trava_eletrica', e.target.value)} />
+                <Select label="Central multimídia" options={opcoesCom(MULTIMIDIAS, form.central_multimidia)} placeholder="Selecione" value={form.central_multimidia} onChange={(e) => set('central_multimidia', e.target.value)} />
                 <Select label="CarPlay / Android Auto" options={CARPLAY_OPTIONS} placeholder="Selecione" value={form.carplay_android_auto} onChange={(e) => set('carplay_android_auto', e.target.value)} />
+                <Select label="Comandos no volante" options={opcoesCom(YES_NO, form.comandos_volante)} placeholder="Selecione" value={form.comandos_volante} onChange={(e) => set('comandos_volante', e.target.value)} />
+                <Select label="Rodas de liga leve" options={opcoesCom(YES_NO, form.rodas_liga_leve)} placeholder="Selecione" value={form.rodas_liga_leve} onChange={(e) => set('rodas_liga_leve', e.target.value)} />
+                <Select label="Teto solar" options={SUNROOFS} placeholder="Selecione" value={form.sunroof} onChange={(e) => set('sunroof', e.target.value)} />
                 <Select label="Banco de couro" options={YES_NO} placeholder="Selecione" value={form.leather_seats} onChange={(e) => set('leather_seats', e.target.value)} />
                 <Select label="Chave presencial" options={YES_NO} placeholder="Selecione" value={form.keyless_entry} onChange={(e) => set('keyless_entry', e.target.value)} />
                 <Select label="Sensor de estacionamento" options={PARKING_SENSORS} placeholder="Selecione" value={form.parking_sensor} onChange={(e) => set('parking_sensor', e.target.value)} />
                 <Select label="Câmera de ré" options={YES_NO} placeholder="Selecione" value={form.rear_camera} onChange={(e) => set('rear_camera', e.target.value)} />
-                <Input label="Ar-condicionado" value={form.air_conditioning} onChange={(e) => set('air_conditioning', e.target.value)} placeholder="Dual zone" />
-                <Input label="Direção" value={form.steering} onChange={(e) => set('steering', e.target.value)} placeholder="Elétrica" />
-                <Input label="Vidros elétricos" value={form.electric_windows} onChange={(e) => set('electric_windows', e.target.value)} placeholder="4 portas" />
               </div>
             </>
           )}

@@ -42,6 +42,19 @@ export type FichaIA = {
   estilo_moto?: string
   freio_abs?: string
   partida_eletrica?: string
+  marchas?: number
+  motor_tipo?: string
+  refrigeracao?: string
+  alimentacao?: string
+  tipo_partida?: string
+  freio_dianteiro?: string
+  freio_traseiro?: string
+  // Opcionais de carro (0060)
+  ar_zonas?: string
+  central_multimidia?: string
+  comandos_volante?: string
+  trava_eletrica?: string
+  rodas_liga_leve?: string
 }
 
 // Nome de cada campo como aparece no formulario, para dizer o que ficou em branco.
@@ -54,6 +67,10 @@ const NOME_DO_CAMPO: Record<string, string> = {
   parking_sensor: 'sensor de estacionamento', rear_camera: 'câmera de ré',
   consumo_cidade: 'consumo na cidade', consumo_estrada: 'consumo na estrada', nivel_consumo: 'nível de consumo',
   cilindrada_cc: 'cilindrada', estilo_moto: 'estilo', freio_abs: 'freio ABS', partida_eletrica: 'partida elétrica',
+  ar_zonas: 'zonas do ar', central_multimidia: 'central multimídia', comandos_volante: 'comandos no volante',
+  trava_eletrica: 'trava elétrica', rodas_liga_leve: 'rodas de liga leve',
+  marchas: 'marchas', motor_tipo: 'tipo de motor', refrigeracao: 'refrigeração', alimentacao: 'alimentação',
+  tipo_partida: 'partida', freio_dianteiro: 'freio dianteiro', freio_traseiro: 'freio traseiro',
 }
 
 type Props = {

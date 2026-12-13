@@ -491,6 +491,14 @@ function opcionaisDoCarro(car, lista) {
     temItem(car.keyless_entry) && procura('chave presencial', 'partida sem chave', 'keyless'),
     ['4x4', 'awd'].includes(normaliza(car.traction)) && procura('tracao 4x4', '4x4'),
     car.blindado && procura('blindado', 'blindagem'),
+    // 0060: opcionais novos do cadastro. Sem item com esse nome na tabela da Webmotors, fica de fora.
+    normaliza(car.air_conditioning).startsWith('digital') && procura('ar condicionado digital', 'climatizador'),
+    temItem(car.ar_zonas) && !normaliza(car.ar_zonas).startsWith('uma') && procura('dual zone', 'duas zonas', 'bizona'),
+    temItem(car.central_multimidia) && procura('central multimidia', 'multimidia'),
+    normaliza(car.central_multimidia).includes('gps') && procura('gps', 'navegador'),
+    temItem(car.comandos_volante) && procura('volante multifuncional', 'comandos no volante', 'controle de som no volante'),
+    temItem(car.trava_eletrica) && procura('travas eletricas', 'trava eletrica'),
+    temItem(car.rodas_liga_leve) && procura('rodas de liga leve', 'liga leve'),
   ].filter(Boolean)
   const vistos = new Set()
   return escolhidos.filter((item) => (vistos.has(item.id) ? false : vistos.add(item.id)))
