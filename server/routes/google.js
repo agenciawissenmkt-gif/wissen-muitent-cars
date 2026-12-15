@@ -2,7 +2,7 @@ import { Router } from 'express'
 import crypto from 'node:crypto'
 import { db, HttpError } from '../lib/db.js'
 import { requireTenant, route } from '../lib/auth.js'
-import { ensureCalendarioDaLoja } from '../lib/google-calendar.js'
+import { compartilhaComAJulia, ensureCalendarioDaLoja } from '../lib/google-calendar.js'
 
 const router = Router()
 
@@ -157,6 +157,14 @@ router.get('/callback', async (req, res) => {
       timezone: loja?.timezone,
     })
     const calendarId = calendarioDaLoja ?? profile.email ?? 'primary'
+
+    // A agenda e da conta da loja; a Julia marca visitas pela conta da agencia.
+    // Sem compartilhar, a primeira visita marcada pela Julia falha.
+    await compartilhaComAJulia({
+      accessToken: tokens.access_token,
+      calendarId: calendarId === 'primary' ? profile.email : calendarId,
+      emailDaLoja: profile.email,
+    })
 
     await db.upsert(
       'tenant_google_credentials',

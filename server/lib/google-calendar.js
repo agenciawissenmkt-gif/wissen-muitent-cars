@@ -92,3 +92,45 @@ export async function ensureCalendarioDaLoja({ accessToken, nomeDaLoja, timezone
     return null
   }
 }
+
+/**
+ * Conta Google da Julia (a credencial do Google Agenda no n8n). E ela que cria,
+ * consulta e remarca as visitas.
+ */
+export function contaDaJulia() {
+  return (process.env.JULIA_GOOGLE_EMAIL?.trim() || 'agenciawissenmkt@gmail.com').toLowerCase()
+}
+
+/**
+ * Compartilha a agenda da loja com a conta da Julia, com permissao de editar.
+ *
+ * A agenda criada aqui pertence a conta Google que a loja conectou. A Julia
+ * marca as visitas pela conta da agencia, no n8n -- sem este compartilhamento
+ * ela perde o acesso e a proxima visita falha. Foi o que aconteceu com a JC CAR
+ * em 15/12/2026: a loja reconectou com outra conta e a Julia ficou sem agenda.
+ *
+ * Sem e-mail de aviso (sendNotifications=false). Nunca lanca erro: devolve
+ * true/false e o painel empresarial confere de novo a cada checagem de saude.
+ */
+export async function compartilhaComAJulia({ accessToken, calendarId, emailDaLoja }) {
+  const julia = contaDaJulia()
+  if (!accessToken || !calendarId) return false
+  if (String(emailDaLoja ?? '').trim().toLowerCase() === julia) return true
+
+  try {
+    const base = `calendars/${encodeURIComponent(calendarId)}/acl`
+    try {
+      const atual = await googleApi(`${base}/${encodeURIComponent(`user:${julia}`)}`, accessToken)
+      if (atual?.role === 'writer' || atual?.role === 'owner') return true
+    } catch {
+      // 404: a Julia ainda nao esta na agenda -- segue para compartilhar.
+    }
+    await googleApi(`${base}?sendNotifications=false`, accessToken, {
+      method: 'POST',
+      body: { role: 'writer', scope: { type: 'user', value: julia } },
+    })
+    return true
+  } catch {
+    return false
+  }
+}
