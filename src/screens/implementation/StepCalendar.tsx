@@ -16,6 +16,8 @@ export function StepCalendar({ onNext, onBack }: { onNext: () => void; onBack: (
   const { store, settings, google, refresh } = useTenant()
   const tenant = store?.tenant_id ? { id: store.tenant_id } : null
   const connected = google ?? (settings?.google_calendar_id ? { email: null, calendar_id: settings.google_calendar_id } : null)
+  // A agenda que a Júlia usa (tenant_settings) tem que ser a que a loja conectou.
+  const divergente = Boolean(google?.calendar_id && settings?.google_calendar_id && google.calendar_id !== settings.google_calendar_id)
   const { toast } = useToast()
   const [connecting, setConnecting] = useState(false)
   const [error, setError] = useState<{ message: string; hint?: string } | null>(null)
@@ -61,6 +63,11 @@ export function StepCalendar({ onNext, onBack }: { onNext: () => void; onBack: (
 
   async function disconnect() {
     if (!tenant) return
+    const ok = window.confirm(
+      'Desconectar a agenda?\n\nA Júlia para de marcar visitas até uma agenda ser conectada de novo. ' +
+        'As visitas que já estão na agenda atual continuam nela: elas não passam para a agenda nova.',
+    )
+    if (!ok) return
     try {
       await googleDisconnect(tenant.id)
       await refresh()
@@ -92,8 +99,22 @@ export function StepCalendar({ onNext, onBack }: { onNext: () => void; onBack: (
           </span>
           <h3 className="mt-4 text-base font-bold text-emerald-900">Agenda conectada</h3>
           <p className="mt-1 text-sm text-emerald-800">
-            Conta <strong>{connected.email ?? 'Google'}</strong> · calendário{' '}
-            <code className="rounded bg-white/70 px-1.5 py-0.5 font-mono text-xs">{connected.calendar_id}</code>
+            As visitas marcadas pela Júlia aparecem no Google Agenda da conta{' '}
+            <strong>{connected.email ?? 'conectada'}</strong>, na agenda <strong>“{store?.name ?? 'da loja'}”</strong>.
+          </p>
+          <p className="mt-2 text-xs text-emerald-700">
+            Quem cuida da agenda na loja precisa entrar no Google com essa conta, ou receber dela o compartilhamento da
+            agenda. Para trocar de conta, desconecte e conecte de novo.
+          </p>
+          {divergente && (
+            <div className="mt-4">
+              <InfoNote tone="amber">
+                A Júlia está marcando visitas numa agenda diferente desta. Fale com o suporte Wissen para alinhar.
+              </InfoNote>
+            </div>
+          )}
+          <p className="mt-3 text-[11px] text-emerald-700/80">
+            Calendário <code className="rounded bg-white/70 px-1 py-0.5 font-mono">{connected.calendar_id}</code>
           </p>
           <Button variant="secondary" size="sm" className="mt-5" onClick={() => void disconnect()}>
             Desconectar

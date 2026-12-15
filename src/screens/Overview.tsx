@@ -202,7 +202,11 @@ export function Overview() {
               <CalendarIcon className="size-4 text-brand-600" />
               Agenda:{' '}
               <strong className="truncate text-ink-900">
-                {google?.calendar_id ?? settings?.google_calendar_id ?? 'não conectada'}
+                {google?.email
+                  ? `conta ${google.email}`
+                  : settings?.google_calendar_id
+                    ? 'conta da Wissen (compartilhada com a loja)'
+                    : 'não conectada'}
               </strong>
             </p>
             <p className="flex items-center gap-2 text-ink-600">
