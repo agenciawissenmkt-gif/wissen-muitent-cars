@@ -23,6 +23,23 @@ export type LaudoResultado = 'aprovado' | 'com_apontamento' | 'reprovado'
 
 export type SalespersonRole = 'administrator' | 'agent'
 
+/** Função da pessoa na loja. A Júlia usa para saber quem trabalha ali e para quem passar a conversa. */
+export type FuncaoNaLoja = 'dono' | 'gerente' | 'vendedor' | 'financeiro' | 'rh' | 'outro'
+
+export const FUNCOES_NA_LOJA: { value: FuncaoNaLoja; label: string }[] = [
+  { value: 'dono', label: 'Dono' },
+  { value: 'gerente', label: 'Gerente' },
+  { value: 'vendedor', label: 'Vendedor' },
+  { value: 'financeiro', label: 'Financeiro' },
+  { value: 'rh', label: 'RH' },
+  { value: 'outro', label: 'Outra função' },
+]
+
+export function rotuloDaFuncao(funcao: FuncaoNaLoja | null | undefined, detalhe?: string | null): string {
+  if (funcao === 'outro' && detalhe?.trim()) return detalhe.trim()
+  return FUNCOES_NA_LOJA.find((f) => f.value === funcao)?.label ?? 'Vendedor'
+}
+
 export interface Store {
   id: string
   owner_id: string
@@ -171,6 +188,10 @@ export interface Salesperson {
   chatwoot_user_id: number | null
   /** WhatsApp de quem atende. E por aqui que ele recebe o aviso de conversa nova. */
   telefone: string | null
+  /** Função na loja (dono, vendedor, RH...). Só quem tem função vendedor entra no rodízio de vendas. */
+  funcao: FuncaoNaLoja
+  /** Quando funcao = 'outro': qual (ex.: despachante). */
+  funcao_detalhe: string | null
 }
 
 export interface CarPhoto {

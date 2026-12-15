@@ -3,16 +3,16 @@ import { supabase } from '../../core/supabase'
 import { useTenant } from '../../core/tenant'
 import { useAuth } from '../../core/auth'
 import { ApiError, chatwootTeam, provisionChatwoot, type ChatwootAgent } from '../../core/api'
-import type { Salesperson, SalespersonRole } from '../../core/types'
+import { FUNCOES_NA_LOJA, rotuloDaFuncao, type FuncaoNaLoja, type Salesperson, type SalespersonRole } from '../../core/types'
 import { Button } from '../../ui/Button'
 import { Input } from '../../ui/Field'
 import { useToast } from '../../ui/Feedback'
 import { CheckIcon, ChatIcon, PlusIcon, TrashIcon } from '../../ui/icons'
 import { InfoNote, StepCard } from './StepCard'
 
-const ROLE_LABEL: Record<SalespersonRole, string> = {
-  administrator: 'Administrador',
-  agent: 'Vendedor',
+/** Dono e gerente administram a central; o resto da equipe entra como agente. */
+function papelDaFuncao(funcao: FuncaoNaLoja): SalespersonRole {
+  return funcao === 'dono' || funcao === 'gerente' ? 'administrator' : 'agent'
 }
 
 export function StepChatwoot({ onNext, onBack }: { onNext: () => void; onBack: () => void }) {
@@ -24,7 +24,8 @@ export function StepChatwoot({ onNext, onBack }: { onNext: () => void; onBack: (
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
   const [telefone, setTelefone] = useState('')
-  const [role, setRole] = useState<SalespersonRole>('agent')
+  const [funcao, setFuncao] = useState<FuncaoNaLoja>('vendedor')
+  const [funcaoDetalhe, setFuncaoDetalhe] = useState('')
   const [adding, setAdding] = useState(false)
   const [sincronizando, setSincronizando] = useState(false)
   const [reenviando, setReenviando] = useState(false)
@@ -39,7 +40,8 @@ export function StepChatwoot({ onNext, onBack }: { onNext: () => void; onBack: (
   // vem depois, então cadastrar vendedor antes só produz uma central meio-feita.
   const admin = salespeople.find((p) => p.role === 'administrator') ?? null
   const faltaAdmin = !admin
-  const vendedores = salespeople.filter((p) => p.role === 'agent')
+  const vendedores = salespeople.filter((p) => (p.funcao ?? 'vendedor') === 'vendedor')
+  const funcaoEscolhida: FuncaoNaLoja = faltaAdmin && funcao === 'vendedor' ? 'dono' : funcao
 
   // Pré-preenche o administrador com quem está logado — é o dono da loja.
   const prefilled = useRef(false)
@@ -67,15 +69,20 @@ export function StepChatwoot({ onNext, onBack }: { onNext: () => void; onBack: (
   async function addPerson(event: FormEvent) {
     event.preventDefault()
     if (!tenantId || !name.trim() || !email.trim()) return
+    if (funcaoEscolhida === 'outro' && !funcaoDetalhe.trim()) {
+      setError({ message: 'Escreva qual é a função dessa pessoa (ex.: despachante, recepção).' })
+      return
+    }
 
-    const papel: SalespersonRole = faltaAdmin ? 'administrator' : role
+    // O primeiro cadastro administra a central, seja qual for a função.
+    const papel: SalespersonRole = faltaAdmin ? 'administrator' : papelDaFuncao(funcaoEscolhida)
     const emailLimpo = email.trim().toLowerCase()
 
     // Avisar antes de gravar, e não depois de o Chatwoot recusar lá na frente.
     const naEquipe = salespeople.find((p) => p.email.toLowerCase() === emailLimpo)
     if (naEquipe) {
       setError({
-        message: `${emailLimpo} já está na equipe desta loja, como ${ROLE_LABEL[naEquipe.role].toLowerCase()}.`,
+        message: `${emailLimpo} já está na equipe desta loja, como ${rotuloDaFuncao(naEquipe.funcao, naEquipe.funcao_detalhe).toLowerCase()}.`,
         hint: 'Use outro e-mail ou remova a pessoa da lista antes de cadastrar de novo.',
       })
       return
@@ -96,6 +103,8 @@ export function StepChatwoot({ onNext, onBack }: { onNext: () => void; onBack: (
       email: emailLimpo,
       role: papel,
       telefone: telefone.trim() || null,
+      funcao: funcaoEscolhida,
+      funcao_detalhe: funcaoEscolhida === 'outro' ? funcaoDetalhe.trim() : null,
     })
 
     if (insertError) {
@@ -114,7 +123,8 @@ export function StepChatwoot({ onNext, onBack }: { onNext: () => void; onBack: (
       setName('')
       setEmail('')
       setTelefone('')
-      setRole('agent')
+      setFuncao('vendedor')
+      setFuncaoDetalhe('')
       await refresh()
     }
     setAdding(false)
@@ -122,6 +132,20 @@ export function StepChatwoot({ onNext, onBack }: { onNext: () => void; onBack: (
 
   async function removePerson(id: string) {
     await supabase.from('salespeople').delete().eq('id', id)
+    await refresh()
+  }
+
+  // A funcao muda sem mexer no acesso a central: trocar o papel no Chatwoot e
+  // outra conversa (e e o Continuar que sincroniza a central).
+  async function salvarFuncao(id: string, nova: FuncaoNaLoja, detalhe: string | null) {
+    const { error: updateError } = await supabase
+      .from('salespeople')
+      .update({ funcao: nova, funcao_detalhe: nova === 'outro' ? detalhe?.trim() || null : null })
+      .eq('id', id)
+    if (updateError) {
+      setError({ message: `Nao consegui salvar a funcao: ${updateError.message}` })
+      return
+    }
     await refresh()
   }
 
@@ -286,12 +310,17 @@ export function StepChatwoot({ onNext, onBack }: { onNext: () => void; onBack: (
 
         <section>
           <h3 className="text-sm font-bold text-ink-900">
-            {faltaAdmin ? 'Administrador da loja' : 'Equipe de vendas'}
+            {faltaAdmin ? 'Administrador da loja' : 'Equipe da loja'}
           </h3>
           <p className="mt-1 text-xs text-ink-500">
             {faltaAdmin
-              ? 'Comece pelo dono da loja: é a conta que administra a central. Depois de cadastrá-lo, os vendedores são liberados.'
+              ? 'Comece pelo dono da loja: é a conta que administra a central. Depois de cadastrá-lo, o resto da equipe é liberado.'
               : 'Ao clicar em Continuar, cada pessoa da lista recebe um e-mail para definir a própria senha e entrar na central.'}
+          </p>
+          <p className="mt-1 text-xs text-ink-500">
+            Cadastre <strong>todo mundo que trabalha na loja</strong>, com a função de cada um. Quando um cliente pede
+            alguém pelo nome, a Júlia só chama quem está nesta lista. Se pedirem alguém que não está aqui, ela diz que
+            não conhece e passa a conversa para o dono. Só quem é <strong>Vendedor</strong> entra no rodízio de vendas.
           </p>
           <p className="mt-1 text-xs text-ink-500">
             O WhatsApp é por onde a pessoa é avisada quando uma conversa cai para ela. Sem ele, o aviso não sai — dá
@@ -300,7 +329,7 @@ export function StepChatwoot({ onNext, onBack }: { onNext: () => void; onBack: (
 
           <form onSubmit={addPerson} className="mt-4 grid gap-3 sm:grid-cols-[1fr_1fr_1fr_auto]">
             <Input
-              placeholder={faltaAdmin ? 'Nome do administrador' : 'Nome do vendedor'}
+              placeholder={faltaAdmin ? 'Nome do administrador' : 'Nome da pessoa'}
               value={name}
               onChange={(e) => setName(e.target.value)}
             />
@@ -319,16 +348,28 @@ export function StepChatwoot({ onNext, onBack }: { onNext: () => void; onBack: (
             />
             <div className="flex gap-2">
               <select
-                value={faltaAdmin ? 'administrator' : role}
-                onChange={(e) => setRole(e.target.value as SalespersonRole)}
-                disabled={faltaAdmin}
-                className="rounded-2xl border border-ink-200 bg-white px-3 text-sm focus:border-brand-500 focus:outline-none disabled:cursor-not-allowed disabled:bg-ink-50 disabled:text-ink-500"
+                value={funcaoEscolhida}
+                onChange={(e) => setFuncao(e.target.value as FuncaoNaLoja)}
+                aria-label="Função na loja"
+                className="rounded-2xl border border-ink-200 bg-white px-3 text-sm focus:border-brand-500 focus:outline-none"
               >
-                <option value="agent">Vendedor</option>
-                <option value="administrator">Administrador</option>
+                {FUNCOES_NA_LOJA.map((f) => (
+                  <option key={f.value} value={f.value}>
+                    {f.label}
+                  </option>
+                ))}
               </select>
               <Button type="submit" loading={adding} icon={<PlusIcon className="size-4" />} aria-label="Adicionar" />
             </div>
+            {funcaoEscolhida === 'outro' && (
+              <div className="sm:col-span-4">
+                <Input
+                  placeholder="Qual função? (ex.: despachante, recepção)"
+                  value={funcaoDetalhe}
+                  onChange={(e) => setFuncaoDetalhe(e.target.value)}
+                />
+              </div>
+            )}
           </form>
 
           {salespeople.length > 0 && (
@@ -346,13 +387,10 @@ export function StepChatwoot({ onNext, onBack }: { onNext: () => void; onBack: (
                       onSalvar={(valor) => void salvarTelefone(person.id, valor)}
                     />
                   </span>
-                  <span
-                    className={`rounded-full px-2.5 py-1 text-[0.65rem] font-bold ${
-                      person.role === 'administrator' ? 'bg-brand-100 text-brand-700' : 'bg-ink-100 text-ink-600'
-                    }`}
-                  >
-                    {ROLE_LABEL[person.role]}
-                  </span>
+                  <FuncaoDaPessoa
+                    pessoa={person}
+                    onSalvar={(nova, detalhe) => void salvarFuncao(person.id, nova, detalhe)}
+                  />
                   <button
                     type="button"
                     onClick={() => void removePerson(person.id)}
@@ -368,8 +406,8 @@ export function StepChatwoot({ onNext, onBack }: { onNext: () => void; onBack: (
 
           {!faltaAdmin && vendedores.length === 0 && (
             <p className="mt-3 text-xs text-ink-500">
-              Administrador cadastrado. Agora inclua os vendedores — são eles que aparecem para a Julia escolher
-              quando transfere uma conversa.
+              Administrador cadastrado. Agora inclua o resto da equipe — os vendedores são os que a Júlia escolhe
+              quando passa uma venda adiante.
             </p>
           )}
 
@@ -453,5 +491,63 @@ function TelefoneDoVendedor({
       aria-label={`WhatsApp de ${pessoa.name}`}
       className="mt-0.5 w-full max-w-[14rem] rounded-lg border border-transparent bg-transparent px-1.5 py-0.5 text-xs text-ink-600 transition-colors placeholder:text-ink-300 hover:border-ink-200 focus:border-brand-500 focus:bg-white focus:text-ink-900 focus:outline-none"
     />
+  )
+}
+
+/**
+ * Função da pessoa na loja, editável direto na lista. "Outra função" abre um
+ * campo para escrever qual; ele grava quando a pessoa sai do campo.
+ */
+function FuncaoDaPessoa({
+  pessoa,
+  onSalvar,
+}: {
+  pessoa: Salesperson
+  onSalvar: (funcao: FuncaoNaLoja, detalhe: string | null) => void
+}) {
+  const atual: FuncaoNaLoja = pessoa.funcao ?? 'vendedor'
+  const [escolha, setEscolha] = useState<FuncaoNaLoja>(atual)
+  const [detalhe, setDetalhe] = useState(pessoa.funcao_detalhe ?? '')
+
+  useEffect(() => {
+    setEscolha(atual)
+    setDetalhe(pessoa.funcao_detalhe ?? '')
+  }, [atual, pessoa.funcao_detalhe])
+
+  return (
+    <span className="flex shrink-0 flex-col items-end gap-1">
+      <select
+        value={escolha}
+        onChange={(e) => {
+          const nova = e.target.value as FuncaoNaLoja
+          setEscolha(nova)
+          if (nova !== 'outro') onSalvar(nova, null)
+        }}
+        aria-label={`Função de ${pessoa.name}`}
+        className={`rounded-full border-0 px-2.5 py-1 text-[0.7rem] font-bold focus:outline-none focus:ring-2 focus:ring-brand-500 ${
+          escolha === 'dono' || escolha === 'gerente' ? 'bg-brand-100 text-brand-700' : 'bg-ink-100 text-ink-600'
+        }`}
+      >
+        {FUNCOES_NA_LOJA.map((f) => (
+          <option key={f.value} value={f.value}>
+            {f.label}
+          </option>
+        ))}
+      </select>
+      {escolha === 'outro' && (
+        <input
+          value={detalhe}
+          onChange={(e) => setDetalhe(e.target.value)}
+          onBlur={() => {
+            if (detalhe.trim() && (atual !== 'outro' || detalhe.trim() !== (pessoa.funcao_detalhe ?? ''))) {
+              onSalvar('outro', detalhe)
+            }
+          }}
+          placeholder="Qual função?"
+          aria-label={`Qual a função de ${pessoa.name}`}
+          className="w-32 rounded-lg border border-ink-200 px-2 py-0.5 text-right text-xs focus:border-brand-500 focus:outline-none"
+        />
+      )}
+    </span>
   )
 }

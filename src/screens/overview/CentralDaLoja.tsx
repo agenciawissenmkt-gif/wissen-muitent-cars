@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { motion } from 'framer-motion'
 import { useTenant } from '../../core/tenant'
 import { ApiError, chatwootSsoUrl } from '../../core/api'
-import type { Salesperson } from '../../core/types'
+import { rotuloDaFuncao, type Salesperson } from '../../core/types'
 import { ChatwootMark } from '../../ui/icons'
 
 /** "Maria Eduarda" -> "ME" · "Duda" -> "DU" */
@@ -42,7 +42,8 @@ export function CentralDaLoja() {
 
   const provisionada = Boolean(channel?.chatwoot_account_id)
   const admin = salespeople.find((p) => p.role === 'administrator') ?? null
-  const vendedores = salespeople.filter((p) => p.role === 'agent')
+  // Todo o resto da equipe (vendedores, gerente, RH...): todos têm conta na central.
+  const vendedores = salespeople.filter((p) => p.id !== admin?.id)
 
   /**
    * A aba precisa ser aberta no clique, de forma síncrona: se abrirmos depois
@@ -226,7 +227,7 @@ function Pessoa({
         )}
       </span>
       <span className="w-full truncate text-xs font-semibold text-ink-900">{pessoa.name}</span>
-      <span className="text-[0.65rem] text-ink-400">{principal ? 'Administrador' : 'Vendedor'}</span>
+      <span className="text-[0.65rem] text-ink-400">{rotuloDaFuncao(pessoa.funcao, pessoa.funcao_detalhe)}</span>
     </motion.button>
   )
 }

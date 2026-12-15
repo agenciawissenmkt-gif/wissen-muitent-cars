@@ -195,6 +195,8 @@ function montarBanco(copia: CopiaDaLoja): FakeDb {
         role: 'administrator',
         chatwoot_user_id: null,
         telefone: '41999990001',
+        funcao: 'dono',
+        funcao_detalhe: null,
         created_at: ha(30),
       },
       {
@@ -205,6 +207,8 @@ function montarBanco(copia: CopiaDaLoja): FakeDb {
         role: 'agent',
         chatwoot_user_id: null,
         telefone: '41999990002',
+        funcao: 'vendedor',
+        funcao_detalhe: null,
         created_at: ha(29),
       },
     ],

@@ -16,7 +16,7 @@ router.post(
     const [channel, google, team, agents] = await Promise.all([
       db.selectOne('tenant_channels', `tenant_id=eq.${tenant.id}&select=*`),
       db.selectOne('tenant_google_credentials', `tenant_id=eq.${tenant.id}&select=calendar_id,email`),
-      db.select('salespeople', `tenant_id=eq.${tenant.id}&select=name,email,role&order=created_at`),
+      db.select('salespeople', `tenant_id=eq.${tenant.id}&select=name,email,role,funcao&order=created_at`),
       db.select('tenant_agents', `tenant_id=eq.${tenant.id}&select=agent_type,system_prompt`),
     ])
 
@@ -42,6 +42,7 @@ router.post(
         name: person.name,
         email: person.email,
         role: person.role,
+        funcao: person.funcao ?? 'vendedor',
       })),
       // Contexto extra para o fluxo localizar a loja e respeitar suas regras
       tenant: {
