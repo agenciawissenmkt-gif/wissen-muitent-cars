@@ -106,3 +106,16 @@ export async function getUserFromToken(token) {
   if (!res.ok) return null
   return res.json()
 }
+
+/** Usuário do Auth pelo id (service role). Usado para achar o e-mail do dono da loja. */
+export async function getUserById(id) {
+  requireSupabase()
+  if (!id) return null
+
+  const res = await fetch(`${SUPABASE_URL}/auth/v1/admin/users/${encodeURIComponent(id)}`, {
+    headers: { apikey: SERVICE_KEY, Authorization: `Bearer ${SERVICE_KEY}` },
+  })
+
+  if (!res.ok) return null
+  return res.json()
+}

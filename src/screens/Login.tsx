@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { motion } from 'framer-motion'
 import { useAuth } from '../core/auth'
 import { ACCESS_ERROR_TEXT, initialAccessError } from '../core/access'
+import { avisoDaAgencia } from '../core/agencia'
 import { Button } from '../ui/Button'
 import { Logo } from '../ui/Logo'
 import { CalendarIcon, CarIcon, GoogleIcon, SparkIcon, WhatsappIcon } from '../ui/icons'
@@ -18,7 +19,7 @@ export function Login() {
   const { signInWithGoogle } = useAuth()
   const demo = useDemoEntrada()
   const [loading, setLoading] = useState(false)
-  const [error, setError] = useState<string | null>(initialAccessError ? ACCESS_ERROR_TEXT[initialAccessError] : null)
+  const [error, setError] = useState<string | null>(initialAccessError ? ACCESS_ERROR_TEXT[initialAccessError] : avisoDaAgencia)
 
   async function handleLogin() {
     setLoading(true)

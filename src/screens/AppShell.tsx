@@ -54,7 +54,7 @@ function NavItems({ onNavigate }: { onNavigate?: () => void }) {
 
 function UserCard() {
   const { user, signOut } = useAuth()
-  const { store } = useTenant()
+  const { store, agencia } = useTenant()
   const name = (user?.user_metadata?.full_name as string | undefined) ?? user?.email ?? ''
   const avatar = user?.user_metadata?.avatar_url as string | undefined
 
@@ -70,7 +70,7 @@ function UserCard() {
         )}
         <span className="min-w-0 flex-1">
           <span className="block truncate text-sm font-bold text-ink-900">{store?.name?.trim() || 'Minha loja'}</span>
-          <span className="block truncate text-xs text-ink-500">{user?.email}</span>
+          <span className="block truncate text-xs text-ink-500">{agencia ? 'Acesso da agência Wissen' : user?.email}</span>
         </span>
         <button
           type="button"
@@ -134,6 +134,47 @@ function DemoBanner() {
       </span>
       <button type="button" onClick={() => void signOut()} className="font-bold underline underline-offset-2 hover:text-brand-200">
         Sair da demonstração
+      </button>
+    </div>
+  )
+}
+
+/**
+ * Faixa de quem entrou pelo "Abrir painel da loja" do Painel Empresarial: deixa
+ * claro que é a agência mexendo na loja do cliente (e em qual loja).
+ */
+function AgencyBanner() {
+  const { signOut } = useAuth()
+  const { store, agencia, trocarLoja } = useTenant()
+  if (!agencia) return null
+  return (
+    <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1.5 bg-gradient-to-r from-ink-900 via-brand-800 to-ink-900 px-4 py-2 text-center text-xs text-white">
+      <span className="rounded-full bg-white/15 px-2 py-0.5 font-bold uppercase tracking-wider">Agência</span>
+      {agencia.lojas.length > 1 ? (
+        <label className="flex items-center gap-2">
+          <span className="text-brand-100">Você está no painel da loja</span>
+          <select
+            value={store?.tenant_id ?? ''}
+            onChange={(e) => void trocarLoja(e.target.value)}
+            className="max-w-[12rem] rounded-lg border border-white/25 bg-white/10 px-2 py-1 text-xs font-bold text-white focus:outline-none focus:ring-2 focus:ring-white/40"
+          >
+            {agencia.lojas.map((l) => (
+              <option key={l.tenant_id} value={l.tenant_id} className="text-ink-900">
+                {l.name}
+              </option>
+            ))}
+          </select>
+        </label>
+      ) : (
+        <span className="text-brand-100">
+          Você está no painel da loja <strong className="text-white">{store?.name}</strong>
+        </span>
+      )}
+      {agencia.bloqueio && (
+        <span className="rounded-full bg-amber-400/90 px-2 py-0.5 font-bold text-ink-900">Loja bloqueada: {agencia.bloqueio.reason}</span>
+      )}
+      <button type="button" onClick={() => void signOut()} className="font-bold underline underline-offset-2 hover:text-brand-200">
+        Sair
       </button>
     </div>
   )
@@ -203,6 +244,7 @@ export function AppShell() {
         </AnimatePresence>
 
         {isDemo() && <DemoBanner />}
+        <AgencyBanner />
 
         <main className="flex-1">
           {loading ? (

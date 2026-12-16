@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
 import { motion } from 'framer-motion'
-import { useAuth } from '../core/auth'
 import { supabase } from '../core/supabase'
 import { useTenant } from '../core/tenant'
 import { Button } from '../ui/Button'
@@ -62,8 +61,7 @@ function nextFriday() {
 }
 
 export function Reports() {
-  const { store } = useTenant()
-  const { user } = useAuth()
+  const { store, ownerEmail } = useTenant()
   const { toast } = useToast()
   const tenantId = store?.tenant_id ?? null
 
@@ -76,8 +74,6 @@ export function Reports() {
   const [loading, setLoading] = useState(true)
   const [reports, setReports] = useState<ReportRow[]>([])
   const [opening, setOpening] = useState<string | null>(null)
-
-  const ownerEmail = user?.email?.toLowerCase() ?? null
 
   const load = useCallback(async () => {
     if (!tenantId) return

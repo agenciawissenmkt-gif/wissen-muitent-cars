@@ -1,9 +1,13 @@
-import { db, getUserFromToken, HttpError } from './db.js'
+import { db, getUserById, getUserFromToken, HttpError } from './db.js'
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 /**
  * Toda rota exige o access token do Supabase e a posse da loja: o usuário só
- * provisiona integrações do tenant vinculado à própria `stores.owner_id`.
- * Devolve a loja, o tenant e as configurações já carregados.
+ * provisiona integrações do tenant vinculado à própria `stores.owner_id` --
+ * ou, no caso do usuário da agência, de uma loja que o Painel Empresarial
+ * liberou para ela (store_agency_access, "Abrir painel da loja").
+ * Devolve a loja, o tenant, as configurações e o e-mail do dono.
  */
 export async function requireTenant(req) {
   const header = req.headers.authorization || ''
@@ -16,9 +20,21 @@ export async function requireTenant(req) {
 
   const tenantId = req.body?.tenant_id || req.query?.tenant_id
   if (!tenantId) throw new HttpError(400, 'tenant_id é obrigatório.')
+  if (typeof tenantId !== 'string' || !UUID.test(tenantId)) throw new HttpError(400, 'tenant_id inválido.')
 
-  const store = await db.selectOne('stores', `tenant_id=eq.${tenantId}&owner_id=eq.${user.id}&select=*`)
+  let store = await db.selectOne('stores', `tenant_id=eq.${tenantId}&owner_id=eq.${user.id}&select=*`)
+  let agencia = false
+  if (!store) {
+    const acesso = await db.selectOne('store_agency_access', `tenant_id=eq.${tenantId}&user_id=eq.${user.id}&select=tenant_id`)
+    if (acesso) {
+      store = await db.selectOne('stores', `tenant_id=eq.${tenantId}&select=*&order=created_at`)
+      agencia = Boolean(store)
+    }
+  }
   if (!store) throw new HttpError(403, 'Loja não encontrada para este usuário.')
+
+  // Quem fala pelo dono (ex.: owner_email no fluxo da Júlia) é sempre o dono, nunca a agência.
+  const ownerEmail = agencia ? ((await getUserById(store.owner_id))?.email ?? null) : (user.email ?? null)
 
   const [tenant, settings] = await Promise.all([
     db.selectOne('tenants', `id=eq.${tenantId}&select=*`),
@@ -27,7 +43,7 @@ export async function requireTenant(req) {
 
   if (!tenant) throw new HttpError(404, 'Tenant não encontrado.')
 
-  return { user, store, tenant, settings: settings ?? {} }
+  return { user, store, tenant, settings: settings ?? {}, agencia, ownerEmail }
 }
 
 /** Envolve o handler async e transforma HttpError em resposta JSON. */

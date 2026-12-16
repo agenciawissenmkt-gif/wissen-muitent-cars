@@ -11,7 +11,7 @@ const router = Router()
 router.post(
   '/complete',
   route(async (req, res) => {
-    const { user, store, tenant, settings } = await requireTenant(req)
+    const { store, tenant, settings, ownerEmail } = await requireTenant(req)
 
     const [channel, google, team, agents] = await Promise.all([
       db.selectOne('tenant_channels', `tenant_id=eq.${tenant.id}&select=*`),
@@ -24,7 +24,7 @@ router.post(
 
     const payload = {
       store_name: store.name,
-      owner_email: user.email,
+      owner_email: ownerEmail,
       bot_phone: settings?.bot_phone ?? channel?.whatsapp_number ?? null,
       // Sem credencial gravada, o valor honesto e `null` -- nao 'primary'.
       //

@@ -16,7 +16,7 @@ function papelDaFuncao(funcao: FuncaoNaLoja): SalespersonRole {
 }
 
 export function StepChatwoot({ onNext, onBack }: { onNext: () => void; onBack: () => void }) {
-  const { store, settings, channel, salespeople, refresh } = useTenant()
+  const { store, settings, channel, salespeople, refresh, agencia, ownerEmail } = useTenant()
   const { user } = useAuth()
   const tenantId = store?.tenant_id ?? null
   const { toast } = useToast()
@@ -44,13 +44,19 @@ export function StepChatwoot({ onNext, onBack }: { onNext: () => void; onBack: (
   const funcaoEscolhida: FuncaoNaLoja = faltaAdmin && funcao === 'vendedor' ? 'dono' : funcao
 
   // Pré-preenche o administrador com quem está logado — é o dono da loja.
+  // Se quem está logado é a agência, o dono continua sendo o da loja (não a agência).
   const prefilled = useRef(false)
   useEffect(() => {
     if (prefilled.current || !faltaAdmin || !user) return
     prefilled.current = true
+    if (agencia) {
+      setName(store?.name ?? '')
+      setEmail(ownerEmail ?? '')
+      return
+    }
     setName((user.user_metadata?.full_name as string | undefined) ?? store?.name ?? '')
     setEmail(user.email ?? '')
-  }, [faltaAdmin, user, store?.name])
+  }, [faltaAdmin, user, store?.name, agencia, ownerEmail])
 
   const carregarAgentes = useCallback(async () => {
     if (!tenantId || !provisioned) return

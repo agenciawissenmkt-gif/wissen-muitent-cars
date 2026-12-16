@@ -2,6 +2,7 @@ import { createContext, useContext, useEffect, useMemo, useState, type ReactNode
 import type { Session, User } from '@supabase/supabase-js'
 import { isSupabaseConfigured, supabase } from './supabase'
 import { DEMO_SESSAO, DEMO_USUARIO, isDemo, sairDemo } from '../demo/demo'
+import { chegouComLinkDaAgencia, entrarComLinkDaAgencia } from './agencia'
 
 interface AuthValue {
   session: Session | null
@@ -16,14 +17,20 @@ const AuthContext = createContext<AuthValue | null>(null)
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null)
   const [loading, setLoading] = useState(isSupabaseConfigured)
+  // Link "Abrir painel da loja" do Painel Empresarial: nada de mostrar o login
+  // (ou a loja de outra sessão) enquanto o link não vira sessão.
+  const [entrandoComLink, setEntrandoComLink] = useState(isSupabaseConfigured && chegouComLinkDaAgencia)
 
   useEffect(() => {
     if (!isSupabaseConfigured) return
 
-    supabase.auth.getSession().then(({ data }) => {
-      setSession(data.session)
-      setLoading(false)
-    })
+    void entrarComLinkDaAgencia()
+      .then(() => supabase.auth.getSession())
+      .then(({ data }) => {
+        setSession(data.session)
+        setLoading(false)
+      })
+      .finally(() => setEntrandoComLink(false))
 
     const { data: sub } = supabase.auth.onAuthStateChange((_event, next) => {
       setSession(next)
@@ -50,7 +57,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         : {
       session,
       user: session?.user ?? null,
-      loading,
+      loading: loading || entrandoComLink,
       async signInWithGoogle() {
         const { error } = await supabase.auth.signInWithOAuth({
           provider: 'google',
@@ -65,7 +72,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         await supabase.auth.signOut()
       },
     },
-    [session, loading],
+    [session, loading, entrandoComLink],
   )
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>

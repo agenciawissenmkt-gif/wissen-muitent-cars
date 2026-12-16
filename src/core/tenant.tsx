@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { supabase } from './supabase'
 import { useAuth } from './auth'
+import { guardarLojaDaAgencia, lojaDaAgencia } from './agencia'
 import type {
   AgentPrompt,
   AgentType,
@@ -22,6 +23,13 @@ interface TenantValue {
   google: GoogleCredentials | null
   /** Loja bloqueada pelo Painel Empresarial (inadimplência, manutenção…). */
   block: StoreBlock | null
+  /**
+   * Quem está logado é a agência (usuário "Wissen (agência)"), não o dono.
+   * Vem do "Abrir painel da loja" do Painel Empresarial.
+   */
+  agencia: AcessoDaAgencia | null
+  /** E-mail do dono da loja (o da sessão quando é o dono; o do dono quando é a agência). */
+  ownerEmail: string | null
   loading: boolean
   error: string | null
   refresh: () => Promise<void>
@@ -29,6 +37,14 @@ interface TenantValue {
   updateTenant: (patch: Partial<Tenant>) => Promise<void>
   updateSettings: (patch: Partial<TenantSettings>) => Promise<void>
   updateAgent: (type: AgentType, systemPrompt: string) => Promise<void>
+  /** Só para a agência: troca a loja aberta. */
+  trocarLoja: (tenantId: string) => Promise<void>
+}
+
+export interface AcessoDaAgencia {
+  lojas: { tenant_id: string; name: string }[]
+  /** A loja está bloqueada no Painel Empresarial (a agência entra mesmo assim). */
+  bloqueio: StoreBlock | null
 }
 
 export interface StoreBlock {
@@ -48,6 +64,8 @@ export function TenantProvider({ children }: { children: ReactNode }) {
   const [salespeople, setSalespeople] = useState<Salesperson[]>([])
   const [google, setGoogle] = useState<GoogleCredentials | null>(null)
   const [block, setBlock] = useState<StoreBlock | null>(null)
+  const [agencia, setAgencia] = useState<AcessoDaAgencia | null>(null)
+  const [ownerEmail, setOwnerEmail] = useState<string | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
@@ -80,6 +98,8 @@ export function TenantProvider({ children }: { children: ReactNode }) {
       setSalespeople([])
       setGoogle(null)
       setBlock(null)
+      setAgencia(null)
+      setOwnerEmail(null)
       jaCarregou.current = false
       setLoading(false)
       return
@@ -96,8 +116,28 @@ export function TenantProvider({ children }: { children: ReactNode }) {
       if (findError) throw findError
 
       let current = found as Store | null
+      let acessoDaAgencia: AcessoDaAgencia | null = null
 
-      if (!current || !current.tenant_id) {
+      // Sem loja própria: pode ser o usuário da agência, aberto pelo Painel
+      // Empresarial. Ele nunca ganha loja nova (bootstrap_store recusa).
+      if (!current) {
+        const acessos = await supabase.from('store_agency_access').select('tenant_id').eq('user_id', user.id)
+        const ids = acessos.error ? [] : ((acessos.data ?? []) as { tenant_id: string }[]).map((a) => a.tenant_id)
+        if (ids.length) {
+          const { data: lojas, error: lojasError } = await supabase.from('stores').select('*').in('tenant_id', ids).order('name')
+          if (lojasError) throw lojasError
+          const todas = (lojas ?? []) as Store[]
+          const escolhida = lojaDaAgencia()
+          current = todas.find((l) => l.tenant_id === escolhida) ?? todas[0] ?? null
+          if (!current) throw new Error('Nenhuma loja liberada para a agência. Abra pelo Painel Empresarial.')
+          acessoDaAgencia = {
+            lojas: todas.filter((l) => l.tenant_id).map((l) => ({ tenant_id: l.tenant_id as string, name: l.name })),
+            bloqueio: null,
+          }
+        }
+      }
+
+      if (!acessoDaAgencia && (!current || !current.tenant_id)) {
         const fallbackName =
           current?.name || (user.user_metadata?.full_name as string | undefined) || 'Minha Loja'
 
@@ -117,7 +157,16 @@ export function TenantProvider({ children }: { children: ReactNode }) {
       // o resto dos dados; aqui só lemos o motivo para mostrar ao lojista. Se a
       // migração 0039 ainda não foi aplicada, a tabela não existe e seguimos normal.
       const blockRes = await supabase.from('store_access_blocks').select('reason,blocked_at').eq('tenant_id', tenantId).maybeSingle()
-      setBlock(blockRes.error ? null : ((blockRes.data as StoreBlock | null) ?? null))
+      const bloqueio = blockRes.error ? null : ((blockRes.data as StoreBlock | null) ?? null)
+      // A agência entra mesmo com a loja bloqueada: o aviso vai para a faixa da agência.
+      setBlock(acessoDaAgencia ? null : bloqueio)
+      setAgencia(acessoDaAgencia ? { ...acessoDaAgencia, bloqueio } : null)
+      if (acessoDaAgencia) {
+        const dono = await supabase.rpc('store_owner_email', { p_tenant: tenantId })
+        setOwnerEmail(dono.error ? null : ((dono.data as string | null) ?? null))
+      } else {
+        setOwnerEmail(user.email?.toLowerCase() ?? null)
+      }
 
       const [tenantRes, settingsRes, channelRes, agentsRes, peopleRes, googleRes] = await Promise.all([
         supabase.from('tenants').select('*').eq('id', tenantId).maybeSingle(),
@@ -224,6 +273,15 @@ export function TenantProvider({ children }: { children: ReactNode }) {
     [store, agents],
   )
 
+  const trocarLoja = useCallback(
+    async (tenantId: string) => {
+      guardarLojaDaAgencia(tenantId)
+      jaCarregou.current = false
+      await load()
+    },
+    [load],
+  )
+
   const value = useMemo<TenantValue>(
     () => ({
       store,
@@ -234,6 +292,8 @@ export function TenantProvider({ children }: { children: ReactNode }) {
       salespeople,
       google,
       block,
+      agencia,
+      ownerEmail,
       loading,
       error,
       refresh: load,
@@ -241,8 +301,9 @@ export function TenantProvider({ children }: { children: ReactNode }) {
       updateTenant,
       updateSettings,
       updateAgent,
+      trocarLoja,
     }),
-    [store, tenant, settings, channel, agents, salespeople, google, block, loading, error, load, updateStore, updateTenant, updateSettings, updateAgent],
+    [store, tenant, settings, channel, agents, salespeople, google, block, agencia, ownerEmail, loading, error, load, updateStore, updateTenant, updateSettings, updateAgent, trocarLoja],
   )
 
   return <TenantContext.Provider value={value}>{children}</TenantContext.Provider>
