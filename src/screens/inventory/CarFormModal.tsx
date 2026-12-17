@@ -34,6 +34,7 @@ import {
   type Car,
   type CarStatus,
   type LaudoResultado,
+  type SinistroTipo,
   type TipoVeiculo,
 } from '../../core/types'
 import { PhotoPicker } from './PhotoPicker'
@@ -68,7 +69,7 @@ const TEXT_FIELDS = [
   'acceleration_0_100', 'aspiration', 'traction', 'air_conditioning', 'steering', 'electric_windows',
   'sunroof', 'carplay_android_auto', 'trunk_liters', 'leather_seats', 'keyless_entry', 'parking_sensor',
   'rear_camera', 'consumo_cidade', 'consumo_estrada', 'nivel_consumo', 'description', 'laudo_resultado', 'laudo_empresa', 'laudo_data', 'laudo_obs',
-  'placa', 'situacao_financeira',
+  'placa', 'situacao_financeira', 'sinistro_tipo',
   'tipo_veiculo', 'cilindrada_cc', 'estilo_moto', 'freio_abs', 'partida_eletrica',
   // 0060: opcionais do carro e ficha completa da moto.
   'ar_zonas', 'central_multimidia', 'comandos_volante', 'trava_eletrica', 'rodas_liga_leve',
@@ -127,6 +128,14 @@ const partidaEletricaDe = (tipo: string, antiga: string) =>
   tipo ? (tipo.startsWith('Elétrica') ? 'Sim' : 'Não') : text(antiga)
 
 const SITUACOES_FINANCEIRAS = { quitado: 'Quitado', financiado: 'Financiado' } as const
+
+/** Uma opção só (ou nenhuma = sem sinistro). A Júlia responde o cliente por aqui. */
+const SINISTROS = {
+  possui: 'Possui sinistro',
+  indicio: 'Indício de sinistro',
+  recuperado: 'Recuperado de sinistro (R/S)',
+} as const
+const ehSinistro = (valor: string): valor is SinistroTipo => valor in SINISTROS
 
 /** Placa como a OLX valida: ABC1234 ou ABC1D23 (maiúscula, sem traço). */
 const limpaPlaca = (valor: string) => valor.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 7)
@@ -483,6 +492,7 @@ export function CarFormModal({ open, car, onClose, onSave, onDelete }: Props) {
       placa: placa || null,
       situacao_financeira:
         form.situacao_financeira === 'quitado' || form.situacao_financeira === 'financiado' ? form.situacao_financeira : null,
+      sinistro_tipo: ehSinistro(form.sinistro_tipo) ? form.sinistro_tipo : null,
       chave_reserva: flag('chave_reserva'),
       manual_proprietario: flag('manual_proprietario'),
       blindado: !moto && flag('blindado'),
@@ -732,6 +742,29 @@ export function CarFormModal({ open, car, onClose, onSave, onDelete }: Props) {
               </CheckPill>
             ))}
           </div>
+          <Field
+            label="Sinistro"
+            hint="Deixe sem marcar se não tem sinistro. A Júlia usa isso para responder o cliente."
+            className="mt-4"
+          >
+            <div className="flex flex-wrap gap-2">
+              {(Object.keys(SINISTROS) as SinistroTipo[]).map((chave) => (
+                <button
+                  key={chave}
+                  type="button"
+                  aria-pressed={form.sinistro_tipo === chave}
+                  onClick={() => set('sinistro_tipo', form.sinistro_tipo === chave ? '' : chave)}
+                  className={`rounded-xl border px-4 py-2.5 text-sm font-semibold transition-all ${
+                    form.sinistro_tipo === chave
+                      ? 'border-brand-600 bg-brand-600 text-white'
+                      : 'border-ink-200 bg-white text-ink-700 hover:border-brand-300'
+                  }`}
+                >
+                  {SINISTROS[chave]}
+                </button>
+              ))}
+            </div>
+          </Field>
           <Field label="Situação financeira" className="mt-4">
             <div className="flex flex-wrap gap-2">
               {(Object.keys(SITUACOES_FINANCEIRAS) as (keyof typeof SITUACOES_FINANCEIRAS)[]).map((chave) => (

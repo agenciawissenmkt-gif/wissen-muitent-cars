@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { CAR_LAUDOS_BUCKET, CAR_PHOTOS_BUCKET, supabase } from '../../core/supabase'
-import type { Car, LaudoResultado } from '../../core/types'
+import type { Car, LaudoResultado, SinistroTipo } from '../../core/types'
 import { olxDepoisDeMudar } from '../../core/olx'
 import { webmotorsDepoisDeMudar } from '../../core/webmotors'
 
@@ -69,6 +69,7 @@ export interface CarDraft {
   laudo_obs: string | null
   placa: string | null
   situacao_financeira: 'quitado' | 'financiado' | null
+  sinistro_tipo: SinistroTipo | null
   chave_reserva: boolean
   manual_proprietario: boolean
   blindado: boolean

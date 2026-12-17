@@ -21,6 +21,9 @@ export type AgentType = 'descoberta' | 'encantamento' | 'fechamento'
 
 export type LaudoResultado = 'aprovado' | 'com_apontamento' | 'reprovado'
 
+/** Sinistro marcado na Procedência: possui, indício ou recuperado de sinistro (R/S). */
+export type SinistroTipo = 'possui' | 'indicio' | 'recuperado'
+
 export type SalespersonRole = 'administrator' | 'agent'
 
 /** Função da pessoa na loja. A Júlia usa para saber quem trabalha ali e para quem passar a conversa. */
@@ -291,6 +294,8 @@ export interface Car {
   /** Placa (maiúscula, sem traço). Exigida pela OLX; não aparece no anúncio nem para a Júlia. */
   placa?: string | null
   situacao_financeira?: 'quitado' | 'financiado' | null
+  /** Sinistro marcado pela loja (null = sem sinistro). O banco mantém `sinistro` (true/false) junto. */
+  sinistro_tipo?: SinistroTipo | null
   chave_reserva?: boolean | null
   manual_proprietario?: boolean | null
   blindado?: boolean | null
