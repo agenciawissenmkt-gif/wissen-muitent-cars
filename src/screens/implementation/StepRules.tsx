@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
+import { Link } from 'react-router-dom'
 import { useTenant } from '../../core/tenant'
 import { maskCnpj, maskPhone, onlyDigits } from '../../core/format'
 import {
@@ -536,6 +537,18 @@ export function StepRules({ onNext }: { onNext: () => void }) {
                 </span>
               </span>
             </label>
+
+            <Link
+              to="/implementacao?aba=calendario"
+              className="flex items-center gap-3 rounded-2xl border border-brand-200 bg-gradient-to-r from-brand-50 to-white p-4 transition-colors hover:border-brand-300"
+            >
+              <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-white text-2xl shadow-sm ring-1 ring-brand-100">🎄</span>
+              <span className="min-w-0 flex-1 text-sm leading-relaxed text-ink-700">
+                <strong className="text-ink-900">Feriados, férias e dias fechados</strong> ficam no Calendário Wissen. Os
+                feriados nacionais já vêm marcados como fechados — confira antes do Natal.
+              </span>
+              <span className="shrink-0 text-sm font-bold text-brand-700">Abrir →</span>
+            </Link>
           </Section>
 
           <Section
