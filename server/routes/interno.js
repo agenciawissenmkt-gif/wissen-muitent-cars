@@ -59,35 +59,64 @@ router.post('/ia-relatorio', async (req, res) => {
   }
 })
 
-// Simulador da Júlia (Painel Empresarial): UMA chamada de chat com ferramentas,
-// com o prompt inteiro da Júlia (passa de 100 mil caracteres). O Painel executa
-// as ferramentas (só leitura de estoque e da loja) e chama de novo. Mesmas
-// travas: segredo, modelos permitidos e limite de tamanho.
+// Simulador da Júlia (Painel Empresarial): UMA chamada do modelo com
+// ferramentas, com o prompt inteiro da Júlia (passa de 100 mil caracteres). O
+// Painel executa as ferramentas (só leitura de estoque e da loja) e chama de
+// novo. Usa a Responses API da OpenAI, como o nó do n8n (OpenAI Chat Model 1.3);
+// entra e sai no formato de chat (messages / tool_calls), convertido aqui.
+// Mesmas travas: segredo, modelos permitidos e limite de tamanho.
 const PAPEIS = new Set(['system', 'user', 'assistant', 'tool'])
 
-function mensagemLimpa(m) {
-  const papel = PAPEIS.has(m?.role) ? m.role : 'user'
-  const limpa = { role: papel, content: m?.content == null ? null : String(m.content) }
-  if (papel === 'assistant' && Array.isArray(m.tool_calls) && m.tool_calls.length) {
-    limpa.tool_calls = m.tool_calls.slice(0, 8).map((c) => ({
-      id: String(c?.id ?? ''),
-      type: 'function',
-      function: { name: String(c?.function?.name ?? ''), arguments: String(c?.function?.arguments ?? '{}') },
-    }))
+/** messages (formato chat) -> input da Responses API. */
+export function paraEntradaDaResponses(messages) {
+  const entrada = []
+  for (const m of messages) {
+    const papel = PAPEIS.has(m?.role) ? m.role : 'user'
+    if (papel === 'tool') {
+      entrada.push({ type: 'function_call_output', call_id: String(m?.tool_call_id ?? ''), output: String(m?.content ?? '') })
+      continue
+    }
+    const texto = m?.content == null ? '' : String(m.content)
+    if (texto) entrada.push({ role: papel, content: texto })
+    if (papel === 'assistant' && Array.isArray(m.tool_calls)) {
+      for (const c of m.tool_calls.slice(0, 8)) {
+        entrada.push({
+          type: 'function_call',
+          call_id: String(c?.id ?? ''),
+          name: String(c?.function?.name ?? ''),
+          arguments: String(c?.function?.arguments ?? '{}'),
+        })
+      }
+    }
   }
-  if (papel === 'tool') limpa.tool_call_id = String(m?.tool_call_id ?? '')
-  if (limpa.content === null && !limpa.tool_calls) limpa.content = ''
-  return limpa
+  return entrada
 }
 
 function ferramentaLimpa(f) {
   return {
     type: 'function',
-    function: {
-      name: String(f?.function?.name ?? '').replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 64),
-      description: String(f?.function?.description ?? '').slice(0, 4000),
-      parameters: f?.function?.parameters && typeof f.function.parameters === 'object' ? f.function.parameters : { type: 'object', properties: {} },
-    },
+    name: String(f?.function?.name ?? '').replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 64),
+    description: String(f?.function?.description ?? '').slice(0, 4000),
+    parameters: f?.function?.parameters && typeof f.function.parameters === 'object' ? f.function.parameters : { type: 'object', properties: {} },
+    strict: false,
+  }
+}
+
+/** Resposta da Responses API -> formato chat (choices[0].message com tool_calls). */
+export function paraRespostaDeChat(json) {
+  const saida = Array.isArray(json?.output) ? json.output : []
+  const textos = []
+  const chamadas = []
+  for (const item of saida) {
+    if (item?.type === 'message') {
+      for (const parte of item.content ?? []) if (parte?.type === 'output_text' && parte.text) textos.push(parte.text)
+    } else if (item?.type === 'function_call') {
+      chamadas.push({ id: item.call_id, type: 'function', function: { name: item.name, arguments: item.arguments ?? '{}' } })
+    }
+  }
+  return {
+    choices: [{ message: { role: 'assistant', content: textos.length ? textos.join('\n\n') : null, ...(chamadas.length ? { tool_calls: chamadas } : {}) } }],
+    usage: json?.usage ?? null,
   }
 }
 
@@ -95,7 +124,7 @@ router.post('/ia-julia', async (req, res) => {
   if (!autorizado(req)) return res.status(401).json({ error: 'Não autorizado.' })
   if (!process.env.OPENAI_API_KEY) return res.status(503).json({ error: 'IA não configurada.' })
 
-  const { model, messages, tools, temperature, reasoning_effort: esforco } = req.body || {}
+  const { model, messages, tools, reasoning_effort: esforco } = req.body || {}
   if (!MODELOS.has(String(model || '').toLowerCase())) return res.status(400).json({ error: 'Modelo não permitido.' })
   const tamanho = JSON.stringify(messages || []).length + JSON.stringify(tools || []).length
   if (!Array.isArray(messages) || messages.length === 0 || messages.length > 80 || tamanho > 600000) {
@@ -105,21 +134,28 @@ router.post('/ia-julia', async (req, res) => {
 
   const corpo = {
     model,
-    messages: messages.map(mensagemLimpa),
+    input: paraEntradaDaResponses(messages),
+    store: false,
     ...(Array.isArray(tools) && tools.length ? { tools: tools.map(ferramentaLimpa) } : {}),
-    ...(typeof temperature === 'number' && temperature >= 0 && temperature <= 2 ? { temperature } : {}),
-    ...(['minimal', 'low', 'medium', 'high'].includes(esforco) ? { reasoning_effort: esforco } : {}),
+    ...(['minimal', 'low', 'medium', 'high'].includes(esforco) ? { reasoning: { effort: esforco } } : {}),
   }
 
   try {
-    const resposta = await fetch('https://api.openai.com/v1/chat/completions', {
+    const resposta = await fetch('https://api.openai.com/v1/responses', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${process.env.OPENAI_API_KEY}` },
       body: JSON.stringify(corpo),
       signal: AbortSignal.timeout(52000),
     })
     const texto = await resposta.text()
-    res.status(resposta.status).type('application/json').send(texto)
+    if (!resposta.ok) return res.status(resposta.status).type('application/json').send(texto)
+    let json = null
+    try {
+      json = JSON.parse(texto)
+    } catch {
+      return res.status(502).json({ error: 'Resposta da IA fora do formato.' })
+    }
+    res.json(paraRespostaDeChat(json))
   } catch (erro) {
     res.status(504).json({ error: erro?.name === 'TimeoutError' ? 'A IA demorou demais.' : 'IA inacessível.' })
   }
