@@ -59,4 +59,70 @@ router.post('/ia-relatorio', async (req, res) => {
   }
 })
 
+// Simulador da Júlia (Painel Empresarial): UMA chamada de chat com ferramentas,
+// com o prompt inteiro da Júlia (passa de 100 mil caracteres). O Painel executa
+// as ferramentas (só leitura de estoque e da loja) e chama de novo. Mesmas
+// travas: segredo, modelos permitidos e limite de tamanho.
+const PAPEIS = new Set(['system', 'user', 'assistant', 'tool'])
+
+function mensagemLimpa(m) {
+  const papel = PAPEIS.has(m?.role) ? m.role : 'user'
+  const limpa = { role: papel, content: m?.content == null ? null : String(m.content) }
+  if (papel === 'assistant' && Array.isArray(m.tool_calls) && m.tool_calls.length) {
+    limpa.tool_calls = m.tool_calls.slice(0, 8).map((c) => ({
+      id: String(c?.id ?? ''),
+      type: 'function',
+      function: { name: String(c?.function?.name ?? ''), arguments: String(c?.function?.arguments ?? '{}') },
+    }))
+  }
+  if (papel === 'tool') limpa.tool_call_id = String(m?.tool_call_id ?? '')
+  if (limpa.content === null && !limpa.tool_calls) limpa.content = ''
+  return limpa
+}
+
+function ferramentaLimpa(f) {
+  return {
+    type: 'function',
+    function: {
+      name: String(f?.function?.name ?? '').replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 64),
+      description: String(f?.function?.description ?? '').slice(0, 4000),
+      parameters: f?.function?.parameters && typeof f.function.parameters === 'object' ? f.function.parameters : { type: 'object', properties: {} },
+    },
+  }
+}
+
+router.post('/ia-julia', async (req, res) => {
+  if (!autorizado(req)) return res.status(401).json({ error: 'Não autorizado.' })
+  if (!process.env.OPENAI_API_KEY) return res.status(503).json({ error: 'IA não configurada.' })
+
+  const { model, messages, tools, temperature, reasoning_effort: esforco } = req.body || {}
+  if (!MODELOS.has(String(model || '').toLowerCase())) return res.status(400).json({ error: 'Modelo não permitido.' })
+  const tamanho = JSON.stringify(messages || []).length + JSON.stringify(tools || []).length
+  if (!Array.isArray(messages) || messages.length === 0 || messages.length > 80 || tamanho > 600000) {
+    return res.status(400).json({ error: 'Pedido fora do limite.' })
+  }
+  if (tools !== undefined && (!Array.isArray(tools) || tools.length > 20)) return res.status(400).json({ error: 'Ferramentas fora do limite.' })
+
+  const corpo = {
+    model,
+    messages: messages.map(mensagemLimpa),
+    ...(Array.isArray(tools) && tools.length ? { tools: tools.map(ferramentaLimpa) } : {}),
+    ...(typeof temperature === 'number' && temperature >= 0 && temperature <= 2 ? { temperature } : {}),
+    ...(['minimal', 'low', 'medium', 'high'].includes(esforco) ? { reasoning_effort: esforco } : {}),
+  }
+
+  try {
+    const resposta = await fetch('https://api.openai.com/v1/chat/completions', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${process.env.OPENAI_API_KEY}` },
+      body: JSON.stringify(corpo),
+      signal: AbortSignal.timeout(52000),
+    })
+    const texto = await resposta.text()
+    res.status(resposta.status).type('application/json').send(texto)
+  } catch (erro) {
+    res.status(504).json({ error: erro?.name === 'TimeoutError' ? 'A IA demorou demais.' : 'IA inacessível.' })
+  }
+})
+
 export default router
