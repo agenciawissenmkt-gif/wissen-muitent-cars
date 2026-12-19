@@ -9,6 +9,7 @@ import { Input } from '../../ui/Field'
 import { useToast } from '../../ui/Feedback'
 import { CheckIcon, ChatIcon, PlusIcon, TrashIcon } from '../../ui/icons'
 import { InfoNote, StepCard } from './StepCard'
+import { JANELA_DO_RODIZIO_MIN, JANELA_DO_SETOR_MIN, SETORES_DA_LOJA, quemRecebeOsAssuntos } from '../../core/setores'
 
 /** Dono e gerente administram a central; o resto da equipe entra como agente. */
 function papelDaFuncao(funcao: FuncaoNaLoja): SalespersonRole {
@@ -327,6 +328,8 @@ export function StepChatwoot({ onNext, onBack }: { onNext: () => void; onBack: (
             Cadastre <strong>todo mundo que trabalha na loja</strong>, com a função de cada um. Quando um cliente pede
             alguém pelo nome, a Júlia só chama quem está nesta lista. Se pedirem alguém que não está aqui, ela diz que
             não conhece e passa a conversa para o dono. Só quem é <strong>Vendedor</strong> entra no rodízio de vendas.
+            Assuntos que não são venda (Pix, conta, oficina, documento, currículo) vão para quem cuida deles pela
+            função — veja abaixo da lista.
           </p>
           <p className="mt-1 text-xs text-ink-500">
             O WhatsApp é por onde a pessoa é avisada quando uma conversa cai para ela. Sem ele, o aviso não sai — dá
@@ -370,7 +373,7 @@ export function StepChatwoot({ onNext, onBack }: { onNext: () => void; onBack: (
             {funcaoEscolhida === 'outro' && (
               <div className="sm:col-span-4">
                 <Input
-                  placeholder="Qual função? (ex.: despachante, recepção)"
+                  placeholder="Qual função? (ex.: oficina, despachante, cobrança)"
                   value={funcaoDetalhe}
                   onChange={(e) => setFuncaoDetalhe(e.target.value)}
                 />
@@ -409,6 +412,8 @@ export function StepChatwoot({ onNext, onBack }: { onNext: () => void; onBack: (
               ))}
             </ul>
           )}
+
+          {!faltaAdmin && salespeople.length > 0 && <AssuntosDaLoja salespeople={salespeople} provisioned={provisioned} />}
 
           {!faltaAdmin && vendedores.length === 0 && (
             <p className="mt-3 text-xs text-ink-500">
@@ -461,6 +466,53 @@ export function StepChatwoot({ onNext, onBack }: { onNext: () => void; onBack: (
   )
 }
 
+
+/**
+ * Para quem a Júlia passa cada assunto que não é venda, pela função cadastrada
+ * (mesma regra do fluxo da Júlia). Antes de criar a central ninguém tem acesso
+ * ainda, então mostra como vai ficar.
+ */
+function AssuntosDaLoja({ salespeople, provisioned }: { salespeople: Salesperson[]; provisioned: boolean }) {
+  const quem = quemRecebeOsAssuntos(salespeople, { comAcesso: provisioned })
+  return (
+    <div className="mt-4 rounded-2xl border border-ink-100 bg-ink-50/60 p-4">
+      <h4 className="text-xs font-bold text-ink-900">Assuntos que não são venda</h4>
+      <p className="mt-1 text-xs text-ink-500">
+        Quando alguém escreve sobre Pix, conta, oficina, documento ou currículo, a Júlia não tenta resolver: avisa que
+        vai chamar quem cuida e passa a conversa. Ela fica {JANELA_DO_SETOR_MIN} minutos com essa pessoa; se ninguém
+        responder, entra no rodízio, {JANELA_DO_RODIZIO_MIN} minutos por pessoa. Venda continua no rodízio de sempre.
+      </p>
+      <ul className="mt-3 divide-y divide-ink-100">
+        {SETORES_DA_LOJA.map(({ setor, titulo, exemplos }) => {
+          const { pessoa } = quem[setor]
+          return (
+            <li key={setor} className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-0.5 py-2">
+              <span className="min-w-0">
+                <span className="block text-xs font-semibold text-ink-900">{titulo}</span>
+                <span className="block text-[11px] text-ink-400">{exemplos}</span>
+              </span>
+              <span className="text-xs font-semibold text-ink-900">
+                {pessoa ? (
+                  <>
+                    {pessoa.name}
+                    <span className="font-normal text-ink-500"> · {rotuloDaFuncao(pessoa.funcao, pessoa.funcao_detalhe)}</span>
+                  </>
+                ) : (
+                  <span className="font-normal text-ink-500">ninguém com acesso à central ainda</span>
+                )}
+              </span>
+            </li>
+          )
+        })}
+      </ul>
+      <p className="mt-2 text-[11px] text-ink-500">
+        Para mudar quem recebe, troque a função na lista: Financeiro, Gerente, RH ou Outra função com o setor (ex.:
+        Oficina, Despachante, Cobrança). Sem ninguém na função, vai para o dono.
+        {!provisioned && ' Vale quando a central estiver criada e a pessoa tiver acesso.'}
+      </p>
+    </div>
+  )
+}
 
 /**
  * O WhatsApp de quem atende, editavel direto na lista.
